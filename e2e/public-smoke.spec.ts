@@ -57,7 +57,8 @@ test("intro explains custody boundaries and exposes crawlable metadata", async (
   expect(response?.headers()["content-security-policy"]).toContain("default-src 'self'");
   expect(response?.headers()["x-content-type-options"]).toBe("nosniff");
   await expect(page.getByRole("heading", { level: 1, name: "Swap Assistant" })).toBeVisible();
-  await expect(page.getByText(/cannot move funds by itself/i)).toBeVisible();
+  await expect(page.getByText(/review each swap before approving it in your wallet/i)).toBeVisible();
+  await expect(page.getByText(/a signed limit order can execute later/i)).toBeVisible();
   await expect(page.getByRole("link", { name: "Open Swap" })).toHaveAttribute("href", "/swap");
   await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /swap/i);
   await expect(page.locator('link[rel="canonical"]')).toHaveCount(1);

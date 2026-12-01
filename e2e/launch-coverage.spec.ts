@@ -4,6 +4,8 @@ for (const width of [1440, 390]) {
   test(`launch coverage and public navigation at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 900 });
     await page.route("**/api/growth/events", route => route.fulfill({ status: 204 }));
+    await page.route("**/backend/**", route => route.fulfill({ status: 200, json: {} }));
+    await page.route("**/api/tokens**", route => route.fulfill({ status: 200, json: { tokens: [] } }));
     await page.goto("/");
     await expect(page.getByRole("heading", { name: "Available Swaps and Costs" })).toBeVisible();
     await expect(page.getByText("Live swap quotes currently use 0x", { exact: false })).toContainText("Cross-network, native Bitcoin and Solana swaps are currently unavailable");
