@@ -22,10 +22,10 @@ describe("provider commercial policy", () => {
 
   it("defaults monetization to providers with recorded confirmation", () => {
     expect(CONFIRMED_SWAP_PROVIDERS).toEqual(["0x", "lifi"]);
-    expect(DEFAULT_SWAP_PROVIDERS).toEqual(["0x", "lifi"]);
-    expect(DEFAULT_MONETIZED_SWAP_PROVIDERS).toEqual(["0x", "lifi"]);
-    expect(resolveEnabledSwapProviders("")).toEqual(["0x", "lifi"]);
-    expect(Array.from(resolveMonetizedSwapProviders(""))).toEqual(["0x", "lifi"]);
+    expect(DEFAULT_SWAP_PROVIDERS).toEqual(["0x"]);
+    expect(DEFAULT_MONETIZED_SWAP_PROVIDERS).toEqual(["0x"]);
+    expect(resolveEnabledSwapProviders("")).toEqual(["0x"]);
+    expect(Array.from(resolveMonetizedSwapProviders(""))).toEqual(["0x"]);
   });
 
   it.each(["1inch", "paraswap", "odos"])(
@@ -38,9 +38,13 @@ describe("provider commercial policy", () => {
   );
 
   it("requires every routed provider to collect the configured platform fee", () => {
-    expect(resolveSwapProviderPolicy("0x,lifi", "0x,lifi").enabled).toEqual(["0x", "lifi"]);
-    expect(() => resolveSwapProviderPolicy("0x,lifi", "0x")).toThrow(/missing: lifi/i);
-    expect(() => resolveSwapProviderPolicy("0x", "0x,lifi")).toThrow(/disabled providers: lifi/i);
+    expect(resolveSwapProviderPolicy("0x", "0x").enabled).toEqual(["0x"]);
+  });
+
+  it("rejects LI.FI routing despite confirmed fee mechanics, including stale environment settings", () => {
+    expect(() => resolveEnabledSwapProviders("0x,lifi")).toThrow(/policy-blocked for: lifi/i);
+    expect(() => resolveMonetizedSwapProviders("0x,lifi")).toThrow(/policy-blocked for: lifi/i);
+    expect(() => resolveSwapProviderPolicy("0x", "0x,lifi")).toThrow(/policy-blocked for: lifi/i);
   });
 
   it.each(["1inch", "paraswap", "odos"])(

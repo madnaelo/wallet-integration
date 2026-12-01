@@ -10,8 +10,10 @@ export const CONFIRMED_SWAP_PROVIDERS = Object.freeze(
   SUPPORTED_SWAP_PROVIDERS.filter(isProviderMonetizationConfirmed)
 );
 
-export const DEFAULT_SWAP_PROVIDERS = CONFIRMED_SWAP_PROVIDERS;
-export const DEFAULT_MONETIZED_SWAP_PROVIDERS = CONFIRMED_SWAP_PROVIDERS;
+export const DEFAULT_SWAP_PROVIDERS = Object.freeze(
+  CONFIRMED_SWAP_PROVIDERS.filter(isProviderRoutingEnabled)
+);
+export const DEFAULT_MONETIZED_SWAP_PROVIDERS = DEFAULT_SWAP_PROVIDERS;
 
 export function parseSwapProviderList(value: string, variableName = "SWAP_PROVIDERS"): SwapProviderId[] {
   const providers = Array.from(
@@ -40,6 +42,7 @@ export function resolveMonetizedSwapProviders(value: string): ReadonlySet<SwapPr
     );
   }
 
+  assertRoutingEnabled(requested);
   return new Set(requested);
 }
 
@@ -56,6 +59,7 @@ export function resolveEnabledSwapProviders(value: string): SwapProviderId[] {
     );
   }
 
+  assertRoutingEnabled(requested);
   return requested;
 }
 
@@ -85,4 +89,15 @@ export function resolveSwapProviderPolicy(
 
 export function isProviderMonetizationConfirmed(provider: SwapProviderId): boolean {
   return providerCommercialPolicy.providers[provider].monetization === "confirmed";
+}
+
+export function isProviderRoutingEnabled(provider: SwapProviderId): boolean {
+  return providerCommercialPolicy.providers[provider].routing === "enabled";
+}
+
+function assertRoutingEnabled(providers: SwapProviderId[]): void {
+  const blocked = providers.filter((provider) => !isProviderRoutingEnabled(provider));
+  if (blocked.length) {
+    throw new Error(`Swap routing is policy-blocked for: ${blocked.join(", ")}.`);
+  }
 }

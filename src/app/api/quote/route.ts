@@ -5,6 +5,7 @@ import { getClientIp } from "@/lib/server/ip";
 import { rateLimitMany } from "@/lib/server/rateLimit";
 import { quoteCache } from "@/lib/server/cache";
 import { isSwapChainAllowed } from "@/lib/chains";
+import { isSwapRouteAvailable, UNAVAILABLE_SWAP_ROUTE } from "@/lib/swapAvailability";
 import { getAddressFamilyForChain } from "@/lib/ecosystems";
 import { isAddress, isBitcoinMainnetAddress, isPositiveIntegerString, isSolanaAddress } from "@/lib/validation";
 import type { QuoteResponse } from "@/lib/types";
@@ -117,6 +118,10 @@ export async function GET(req: NextRequest) {
     return withCors(NextResponse.json({ error: slippage.error }, { status: 400 }), corsOrigin);
   }
   const slippageBps = slippage.value;
+
+  if (!isSwapRouteAvailable(fromChainId, toChainId)) {
+    return withCors(NextResponse.json({ error: UNAVAILABLE_SWAP_ROUTE }, { status: 422 }), corsOrigin);
+  }
 
   let sellTokenInfo: TokenInfo | null;
   let buyTokenInfo: TokenInfo | null;

@@ -1,6 +1,7 @@
 import { env } from "@/lib/server/env";
 import type { DexAggregatorClient } from "@/lib/server/aggregator";
 import { getChainById } from "@/lib/chains";
+import { isSwapRouteAvailable, UNAVAILABLE_SWAP_ROUTE } from "@/lib/swapAvailability";
 import { envPublic } from "@/lib/envPublic";
 import { MockAggregatorClient } from "@/lib/server/mockAggregatorClient";
 import { ZeroXClient } from "@/lib/server/zeroxClient";
@@ -16,6 +17,7 @@ import {
 } from "@/lib/server/providerCommercialPolicy";
 
 export function createQuoteClient(fromChainId: number, toChainId = fromChainId): DexAggregatorClient {
+  if (!isSwapRouteAvailable(fromChainId, toChainId)) throw new Error(UNAVAILABLE_SWAP_ROUTE);
   const clients = createEnabledClients(fromChainId, toChainId);
   if (clients.length) return new MultiQuoteProvider(clients);
 

@@ -1,25 +1,31 @@
 {
-  "lastReviewed": "2026-07-20",
+  "lastReviewed": "2026-12-01",
   "providers": {
     "0x": {
+      "routing": "enabled",
       "monetization": "confirmed",
       "basis": "Official 0x documentation states affiliate fees are available on every pricing plan and are sent to the configured external EVM wallet."
     },
     "1inch": {
+      "routing": "blocked",
       "monetization": "pending",
       "basis": "The account has an active Dev Plan, but written confirmation for commercial fee-collecting use is pending."
     },
     "paraswap": {
+      "routing": "blocked",
       "monetization": "pending",
       "basis": "Velora Partnership API and fee-sharing approval is pending."
     },
     "odos": {
+      "routing": "blocked",
       "monetization": "pending",
       "basis": "Odos documents delegated fees, but its pricing page also requires team enablement; written confirmation is pending."
     },
     "lifi": {
+      "routing": "blocked",
+      "routingReason": "Individual-operator eligibility is unresolved under the official Commercial API Terms; keep routing disabled unless written eligibility is established and reviewed.",
       "monetization": "confirmed",
-      "basis": "Official LI.FI documentation supports integrator fees sent directly to configured EVM, Solana, Sui, and Bitcoin fee wallets, and the Partner Portal integration is configured."
+      "basis": "LI.FI documents integrator fees: EVM fees accrue in fee contracts for claiming; Solana, Sui and Bitcoin fees are paid to configured wallets. Fee mechanics and Partner Portal configuration do not establish operator eligibility."
     }
   }
 }

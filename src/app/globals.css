@@ -1107,6 +1107,23 @@ select.contactInput option {
   text-decoration: none;
 }
 
+.introTextLink,
+.introTextLink:visited {
+  color: #8ed8ff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.introTextLink:hover,
+.introTextLink:focus-visible {
+  color: #ffffff;
+}
+
+.introActions .introTextLink {
+  display: inline-flex;
+  align-items: center;
+}
+
 .introFeature,
 .introLimitOrders {
   background: rgba(18, 26, 42, 0.84);
@@ -1187,6 +1204,10 @@ select.contactInput option {
   grid-template-columns: minmax(0, 1fr);
 }
 
+.introSectionHeader p + p {
+  margin-top: 12px;
+}
+
 .introFeature {
   padding: 16px;
 }
@@ -1228,7 +1249,7 @@ select.contactInput option {
   }
 
   .introFeatureGrid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
 }

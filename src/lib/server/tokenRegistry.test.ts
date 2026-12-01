@@ -1,14 +1,33 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
+const eligibility = vi.hoisted(() => ({ lifi: true }));
+vi.mock("@/lib/server/providerCommercialPolicy", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/lib/server/providerCommercialPolicy")>(),
+  isProviderRoutingEnabled: () => eligibility.lifi
+}));
 
 afterEach(() => {
+  eligibility.lifi = true;
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   vi.resetModules();
 });
 
 describe("token registry refresh", () => {
+  it("uses only the remaining catalog and never LI.FI when its eligibility is blocked", async () => {
+    eligibility.lifi = false;
+    const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(tokenListResponse()));
+    vi.stubGlobal("fetch", fetchMock);
+    const { getTokensForChain, resolveTokenForChain } = await import("@/lib/server/tokenRegistry");
+    const tokens = await getTokensForChain(1);
+    const catalogToken = tokens.find((entry) => entry.symbol === "TEST")!;
+    expect(catalogToken).toBeDefined();
+    expect(await resolveTokenForChain(1, catalogToken.address)).toEqual(catalogToken);
+    expect(await resolveTokenForChain(1, "0x9999999999999999999999999999999999999999")).toBeNull();
+    expect(fetchMock.mock.calls.map(([input]) => String(input))).toEqual(["https://tokens.uniswap.org"]);
+  });
+
   it("coalesces concurrent remote refreshes for the same chain", async () => {
     const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(tokenListResponse()));
     vi.stubGlobal("fetch", fetchMock);

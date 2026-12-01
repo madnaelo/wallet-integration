@@ -14,11 +14,24 @@ export const metadata: Metadata = {
     title: BRAND.name,
     description:
       "Compare crypto swap routes, save useful history, and receive price alerts while your wallet stays in control.",
-    url: "/"
+    url: "/",
+    images: [BRAND.socialImage]
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: BRAND.name,
+    description: "Review crypto swap quotes, costs and price alerts while keeping custody of your wallet.",
+    images: [BRAND.socialImage]
   }
 };
 
 const features = [
+  {
+    title: "Explore Market Radar",
+    body: "Understand observed supply and demand zones, liquidity persistence and absorption. The public experience is synthetic; it is not a trading signal or a guaranteed prediction.",
+    ctaHref: "/market-radar",
+    ctaLabel: "Explore Market Radar"
+  },
   {
     title: "Compare swap prices",
     body: "Check available routes before you swap, including expected receive amount, service fee, network cost, and minimum received."
@@ -47,7 +60,7 @@ const safetyPoints = [
   "Connecting a wallet lets " + BRAND.name + " read your public wallet address.",
   "Signing in only proves that the wallet is yours, so your history and alerts can be saved for that wallet.",
   BRAND.name + " never asks for your seed phrase or private key.",
-  BRAND.name + " cannot move your funds. Funds move only after you approve the transaction inside your wallet app.",
+  "Ordinary swaps require transaction approval in your wallet. A signed limit order can execute later within the terms you authorized, without another approval prompt.",
   "You can review tokens, amounts, recipient, fees, slippage, and network cost before confirming."
 ];
 
@@ -71,11 +84,11 @@ export default function IntroPage() {
           <h1 id="intro-title">{BRAND.name}</h1>
           <p className="introLead">
             Your personal swap assistant. Compare prices, review costs, save useful history, and receive price alerts
-            while staying in control. {BRAND.name} cannot move funds by itself; every swap still needs your approval inside
-            your wallet app.
+            while keeping custody of your wallet. Review each swap before approving it in your wallet. Signed limit
+            orders can execute later within the terms you authorized.
           </p>
           <div className="introActions">
-            <a href="/business" className="introSecondaryAction">For teams</a>
+            <Link href="/business" className="introSecondaryAction introTextLink">For teams</Link>
             <Link className="btn btnPrimary introPrimaryAction" href="/swap">
               Open Swap
             </Link>
@@ -120,6 +133,23 @@ export default function IntroPage() {
               ) : null}
             </article>
           ))}
+        </div>
+      </section>
+
+      <section className="introSection" aria-labelledby="coverage-title">
+        <div className="introSectionHeader">
+          <h2 id="coverage-title">Available Swaps and Costs</h2>
+          <p>
+            Live swap quotes currently use 0x for supported tokens on the same EVM network, such as Ethereum,
+            Base and Arbitrum. Cross-network, native Bitcoin and Solana swaps are currently unavailable.
+            A listed token does not guarantee a route: liquidity and provider availability determine the quote.
+          </p>
+          <p>
+            Review the service fee, network cost and minimum received before approving.
+            {" "}<Link className="introTextLink" href="/fees">Read fees and risks</Link>, {" "}
+            <Link className="introTextLink" href="/guides">browse the integration guides</Link>, or {" "}
+            <Link className="introTextLink" href="/demo">try the synthetic demo without a wallet</Link>.
+          </p>
         </div>
       </section>
 

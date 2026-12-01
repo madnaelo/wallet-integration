@@ -72,7 +72,8 @@ export function validateDeployment(env, manifest, policy, options = {}) {
   check(treasuryValid,"Provide a valid non-zero fee recipient address.");
   const enabled = (env.SWAP_PROVIDERS ?? "").split(",").map(value => value.trim()).filter(Boolean);
   const monetized = (env.MONETIZED_SWAP_PROVIDERS ?? "").split(",").map(value => value.trim()).filter(Boolean);
-  check(enabled.length > 0 && enabled.every(provider => policy.providers?.[provider]?.monetization === "confirmed"),"A selected provider is not policy-approved.");
+  check(enabled.length > 0 && enabled.every(provider => policy.providers?.[provider]?.monetization === "confirmed"
+    && policy.providers?.[provider]?.routing === "enabled"),"A selected provider is not policy-approved.");
   check(monetized.length === enabled.length && enabled.every(provider => monetized.includes(provider)),"Every enabled route must have an approved monetization configuration.");
   if (enabled.includes("0x")) check(Boolean(env.ZEROX_API_KEY) && !placeholder.test(env.ZEROX_API_KEY),"Configure the deployment's 0x API key.");
   if (enabled.includes("lifi")) {

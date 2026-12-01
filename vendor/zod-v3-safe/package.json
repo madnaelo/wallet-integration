@@ -1,0 +1,17 @@
+{
+  "name": "zod",
+  "version": "3.25.76-swap-assistant.1",
+  "private": true,
+  "description": "Zod 3.25.76 with a documented early collection-bound security backport",
+  "type": "module",
+  "license": "MIT",
+  "sideEffects": false,
+  "main": "./v3/index.cjs",
+  "module": "./v3/index.js",
+  "types": "./v3/index.d.cts",
+  "exports": {
+    ".": { "types": "./v3/index.d.cts", "import": "./v3/index.js", "require": "./v3/index.cjs" },
+    "./v3": { "types": "./v3/index.d.cts", "import": "./v3/index.js", "require": "./v3/index.cjs" },
+    "./package.json": "./package.json"
+  }
+}

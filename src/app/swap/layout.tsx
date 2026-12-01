@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { BRAND } from "@/lib/brand";
 
 const title = "Compare Crypto Swap Quotes";
 const description =
@@ -13,8 +14,10 @@ export const metadata: Metadata = {
   openGraph: {
     title,
     description,
-    url: "/swap"
-  }
+    url: "/swap",
+    images: [BRAND.socialImage]
+  },
+  twitter: { card: "summary_large_image", title, description, images: [BRAND.socialImage] }
 };
 
 export default function SwapLayout({ children }: { children: React.ReactNode }) {
