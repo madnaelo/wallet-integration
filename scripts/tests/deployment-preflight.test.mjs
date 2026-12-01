@@ -10,7 +10,7 @@ const manifest = {version:1,mode:"customer",repository:"customer/river-swap",rel
 const baseline = [{repository:"madnaelo/wallet-integration",frontendProjectId:"prj_owner",backendDirectory:"/home/opc/wallet",
   backendContainer:"wallet-backend",postgresContainer:"wallet-postgres",postgresVolume:"wallet-postgres-data",internalNetwork:"wallet-database",
   databaseName:"wallet",redisPrefix:"wallet-prod",frontendUrl:"https://owner.example",backendUrl:"https://api.owner.example"}];
-const policy={providers:{"0x":{monetization:"confirmed"},lifi:{monetization:"confirmed"},odos:{monetization:"pending"}}};
+const policy={providers:{"0x":{monetization:"confirmed",routing:"enabled"},lifi:{monetization:"confirmed",routing:"blocked"},odos:{monetization:"pending",routing:"blocked"}}};
 function fixture(){
   const env={GITHUB_REPOSITORY:manifest.repository,RELEASE_BRANCH:"main",VERCEL_PROJECT_ID:"prj_river",VERCEL_ORG_ID:"team_river",
     OCI_DEPLOY_PATH:"/srv/river",BACKEND_CONTAINER_NAME:"river-backend",POSTGRES_CONTAINER_NAME:"river-db",
@@ -22,7 +22,7 @@ function fixture(){
     DATABASE_URL:"jdbc:postgresql://river-db:5432/river",UPSTASH_REDIS_REST_URL:"https://redis.example",UPSTASH_REDIS_REST_TOKEN:"synthetic",
     RATE_LIMIT_REDIS_FAIL_OPEN:"false",RATE_LIMIT_REDIS_REQUIRED:"true",REQUIRE_ALLOWED_ORIGIN:"true",
     NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID:"a".repeat(32),PLATFORM_FEE_BPS:"20",
-    FEE_RECIPIENT_ADDRESS:"0x"+"1".repeat(40),SWAP_PROVIDERS:"0x,lifi",MONETIZED_SWAP_PROVIDERS:"0x,lifi",
+    FEE_RECIPIENT_ADDRESS:"0x"+"1".repeat(40),SWAP_PROVIDERS:"0x",MONETIZED_SWAP_PROVIDERS:"0x",
     ZEROX_API_KEY:"synthetic-0x",LIFI_API_KEY:"synthetic-lifi",LIFI_INTEGRATOR:"river",
     REVENUE_RPC_ETHEREUM_URL:"https://rpc.example",NEXT_PUBLIC_BRAND_NAME:"River Swap",
     NEXT_PUBLIC_BRAND_ASSETS_BASE:"/brands/river",NEXT_PUBLIC_OPERATOR_DISCLOSURE:"Fictional test operator. Not a real deployment."};
@@ -33,6 +33,11 @@ function fixture(){
 }
 const validate=(env,m=manifest)=>validateDeployment(env,m,policy,{protectedTargets:baseline});
 test("accepts a separately configured fictional deployment",()=>assert.deepEqual(validate(fixture()),[]));
+
+test("rejects a fee-confirmed provider when routing eligibility is blocked",()=>{
+  const env=fixture();env.SWAP_PROVIDERS="0x,lifi";env.MONETIZED_SWAP_PROVIDERS="0x,lifi";
+  assert.match(validate(env).join(" "),/policy-approved/);
+});
 test("rejects provider policy bypass, weak keys and absent evidence",()=>{
   const env=fixture();env.SWAP_PROVIDERS="odos";env.REVENUE_ENABLED="false";env.ADMIN_API_KEY="short";
   env.RATE_LIMIT_REDIS_REQUIRED="false";env.REQUIRE_ALLOWED_ORIGIN="false";

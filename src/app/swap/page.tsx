@@ -1,5 +1,6 @@
 "use client";
 import { BRAND } from "@/lib/brand";
+import { isSwapRouteAvailable, UNAVAILABLE_SWAP_ROUTE } from "@/lib/swapAvailability";
 
 import { approximateFee, DestinationFeeOutput, FeeEquivalent } from "@/components/FeeDisclosure";
 import { reviewRevenueQuote } from "@/lib/backendClient";
@@ -935,7 +936,11 @@ export default function Page() {
     [quoteValidationErrors]
   );
 
-  const canQuote = !!sourceWalletAddress && !hasQuoteValidationErrors;
+  const swapRouteAvailable = isSwapRouteAvailable(
+    getTokenExecutionChainId(sellTokenInfo, selectedChainId),
+    getTokenExecutionChainId(buyTokenInfo, buyChainId)
+  );
+  const canQuote = swapRouteAvailable && !!sourceWalletAddress && !hasQuoteValidationErrors;
   const quoteAgeSeconds = quoteFetchedAtMs ? Math.floor((nowMs - quoteFetchedAtMs) / 1000) : 0;
   const quoteSecondsRemaining = quote ? Math.max(0, QUOTE_TTL_SECONDS - quoteAgeSeconds) : 0;
   const isQuoteExpired = !!quote && quoteSecondsRemaining <= 0;
@@ -3252,9 +3257,10 @@ export default function Page() {
             ) : null}
           </div>
 
+          {!swapRouteAvailable ? <p role="status" className="muted">{UNAVAILABLE_SWAP_ROUTE}</p> : null}
           <div className="quoteActionRow" ref={quoteActionRef} data-tour="quote">
             <span className="quoteButtonWrap" onMouseEnter={revealQuoteValidation} onClick={revealQuoteValidation}>
-              <button className="btn" onClick={fetchQuote} disabled={(!!sourceWalletAddress && !canQuote) || quoteLoading}>
+              <button className="btn" onClick={fetchQuote} disabled={!swapRouteAvailable || (!!sourceWalletAddress && !canQuote) || quoteLoading}>
                 <span className="quoteButtonContent">
                   {quoteLoading ? <span className="buttonSpinner" aria-hidden="true" /> : null}
                   <span>{quoteLoading ? "Fetching quote..." : quote ? "Refresh Quote" : "Get Quote"}</span>
