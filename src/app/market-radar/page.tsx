@@ -12,7 +12,8 @@ export const metadata: Metadata = {
   description:
     "Explore visible market liquidity, supply and demand zones, wall persistence and absorption. Market intelligence, not guaranteed predictions or automatic trading.",
   alternates: { canonical: "/market-radar" },
-  openGraph: { title: "Market Radar | Swap Assistant", url: "/market-radar" },
+  openGraph: { title: "Market Radar | Swap Assistant", url: "/market-radar", description: "Explore supply and demand zones in a clearly labelled synthetic preview. No guaranteed predictions.", images: [BRAND.socialImage] },
+  twitter: { card: "summary_large_image", title: "Market Radar | Swap Assistant", description: "Explore observed market structure with the synthetic Market Radar preview.", images: [BRAND.socialImage] },
 };
 
 export default function MarketRadarPage() {

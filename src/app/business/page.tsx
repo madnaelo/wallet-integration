@@ -10,14 +10,15 @@ export const metadata: Metadata = {
   title: "Branded Non-Custodial Swap Software for Teams",
   description: "License Swap Assistant for your Web3 product. Wallet connections, route comparison, activity and alerts, deployed under your brand with your own provider accounts.",
   alternates: { canonical: "/business" },
-  openGraph: { title: "Swap Assistant for teams", url: "/business", description: "A reusable swap product. Your brand, your infrastructure, your users' wallets." },
+  openGraph: { title: "Swap Assistant for teams", url: "/business", description: "A reusable swap product. Your brand, your infrastructure, your users' wallets.", images: [BRAND.socialImage] },
+  twitter: { card: "summary_large_image", title: "Swap Assistant for teams", description: "Branded non-custodial swap software with your own infrastructure and approved provider accounts.", images: [BRAND.socialImage] },
   robots: { index: true, follow: true }
 };
 
 const capabilities = [
   ["Wallets & assets", "Browser and mobile wallet connection flows, searchable tokens and network-aware recipients."],
   ["Quotes & review", "Compare normalized routes, inspect expected output, fees, slippage and minimum received before wallet approval."],
-  ["Same-chain & cross-chain", "Provider-supported routes through 0x and LI.FI. Availability depends on the assets, networks and your approved accounts."],
+  ["Provider coverage", "This deployment offers supported same-network swaps through 0x. A LI.FI adapter exists but live routing is disabled pending operator eligibility. Cross-network coverage requires a separate reviewed provider configuration."],
   ["Activity & alerts", "Wallet-authenticated history, favorite pairs and price, reverse-profit and loss alerts. Delivery depends on configured channels and device support."],
   ["Market Radar", "See where observed liquidity is concentrated and whether supply and demand zones are strengthening, weakening or being absorbed. Explore the synthetic demo; live coverage requires approved market-data rights. No guaranteed predictions or automatic trading."],
   ["Validation & reconciliation", "Transaction checks, delivery tracking and independent fee evidence. Expected, accrued and received fees stay separate; unsupported proof stays unverified."],
