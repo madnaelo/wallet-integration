@@ -3,6 +3,7 @@ WORKDIR /app
 
 COPY package.json package-lock.json ./
 COPY vendor/bigint-buffer-safe ./vendor/bigint-buffer-safe
+COPY vendor/zod-v3-safe ./vendor/zod-v3-safe
 RUN npm ci --ignore-scripts
 
 FROM node:22-alpine@sha256:16e22a550f3863206a3f701448c45f7912c6896a62de43add43bb9c86130c3e2 AS builder
@@ -41,7 +42,8 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY --from=deps /app/vendor ./vendor
 COPY package.json package-lock.json .eslintrc.json next.config.mjs next-env.d.ts tsconfig.json ./
 COPY src ./src
-COPY config/provider-commercial-policy.json config/supported-evm-chains.json ./config/
+COPY config ./config
+COPY scripts ./scripts
 COPY public ./public
 RUN npm run build
 
