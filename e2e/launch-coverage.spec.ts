@@ -11,6 +11,7 @@ for (const width of [1440, 390]) {
     await expect(page.getByText("Live swap quotes currently use 0x", { exact: false })).toContainText("Cross-network, native Bitcoin and Solana swaps are currently unavailable");
     await expect(page.getByText("A signed limit order can execute later", { exact: false })).toBeVisible();
     await expect(page.getByRole("link", { name: "Explore Market Radar", exact: true })).toHaveAttribute("href", "/market-radar");
+    await expect(page.getByRole("link", { name: "Read fees and risks", exact: true })).toHaveCSS("color", "rgb(142, 216, 255)");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({ path: testInfo.outputPath(`launch-home-${width}.png`), fullPage: true });
     for (const path of ["/", "/business", "/market-radar", "/swap"]) {

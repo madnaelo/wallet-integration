@@ -88,7 +88,7 @@ export default function IntroPage() {
             orders can execute later within the terms you authorized.
           </p>
           <div className="introActions">
-            <Link href="/business" className="introSecondaryAction">For teams</Link>
+            <Link href="/business" className="introSecondaryAction introTextLink">For teams</Link>
             <Link className="btn btnPrimary introPrimaryAction" href="/swap">
               Open Swap
             </Link>
@@ -146,9 +146,9 @@ export default function IntroPage() {
           </p>
           <p>
             Review the service fee, network cost and minimum received before approving.
-            {" "}<Link href="/fees">Read fees and risks</Link>, {" "}
-            <Link href="/guides">browse the integration guides</Link>, or {" "}
-            <Link href="/demo">try the synthetic demo without a wallet</Link>.
+            {" "}<Link className="introTextLink" href="/fees">Read fees and risks</Link>, {" "}
+            <Link className="introTextLink" href="/guides">browse the integration guides</Link>, or {" "}
+            <Link className="introTextLink" href="/demo">try the synthetic demo without a wallet</Link>.
           </p>
         </div>
       </section>
