@@ -11,6 +11,7 @@ import {
 import { DEFAULT_TOKENS_BY_CHAIN, type TokenInfo } from "@/lib/tokens";
 import { isAddress, isSolanaAddress } from "@/lib/validation";
 import { acquireLifiRequestBudget } from "@/lib/server/providerRequestBudget";
+import { isProviderRoutingEnabled } from "@/lib/server/providerCommercialPolicy";
 
 const UNISWAP_TOKEN_LIST_URL = "https://tokens.uniswap.org";
 const TOKEN_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
@@ -74,6 +75,10 @@ export async function resolveTokenForChain(chainId: number, address: string): Pr
   const known = knownTokens.find((token) => normalizeTokenKey(token.address) === normalizedAddress);
   if (known) return known;
   if (family === "bitcoin") return null;
+  if (!isProviderRoutingEnabled("lifi")) {
+    const tokens = await getTokensForChain(chainId);
+    return tokens.find((token) => normalizeTokenKey(token.address) === normalizedAddress) ?? null;
+  }
 
   const cacheKey = `${chainId}:${normalizedAddress}`;
   const cached = tokenResolutionCache.get(cacheKey);
@@ -168,6 +173,7 @@ async function loadUniswapTokenList(): Promise<unknown> {
 }
 
 async function loadLifiTokens(chainId: number): Promise<TokenInfo[]> {
+  if (!isProviderRoutingEnabled("lifi")) return [];
   const url = new URL("/v1/tokens", env.LIFI_BASE_URL);
   url.searchParams.set("chains", String(chainId));
   const family = getAddressFamilyForChain(chainId);
@@ -184,6 +190,7 @@ async function loadLifiTokens(chainId: number): Promise<TokenInfo[]> {
 }
 
 async function loadLifiToken(chainId: number, requestedAddress: string): Promise<TokenInfo | null> {
+  if (!isProviderRoutingEnabled("lifi")) return null;
   const url = new URL("/v1/token", env.LIFI_BASE_URL);
   url.searchParams.set("chain", String(chainId));
   url.searchParams.set("token", requestedAddress.trim());
