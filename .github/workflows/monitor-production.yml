@@ -32,9 +32,11 @@ jobs:
         run: |
           set -euo pipefail
           api_sha="$(bash scripts/ops/expected-api-revision.sh "$(git rev-parse HEAD)")"
-          echo "api_sha=$api_sha" >> "$GITHUB_OUTPUT"
-          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          echo "committed_at=$(git show -s --format=%ct HEAD)" >> "$GITHUB_OUTPUT"
+          {
+            echo "api_sha=$api_sha"
+            echo "commit=$(git rev-parse HEAD)"
+            echo "committed_at=$(git show -s --format=%ct HEAD)"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Check production endpoints
         shell: bash
