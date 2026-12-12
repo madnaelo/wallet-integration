@@ -1,5 +1,6 @@
 import { env } from "@/lib/server/env";
 import { createHmac } from "crypto";
+import { localRedisCommand } from "./localRedis";
 
 type Bucket = {
   count: number;
@@ -58,14 +59,14 @@ export async function rateLimitMany(
   }
 
   const redisConfigured = hasRedisConfiguration();
-  if (env.RATE_LIMIT_REDIS_REQUIRED && !redisConfigured) {
+  if ((env.RATE_LIMIT_REDIS_REQUIRED || env.RATE_LIMIT_MIGRATION_MIRROR || env.RATE_LIMIT_REDIS_SOCKET) && !redisConfigured) {
     return { allowed: false, retryAfterMs: windowMs, unavailable: true };
   }
   if (redisConfigured) {
     try {
       return await redisRateLimitMany(uniqueKeys, maxRequests, windowMs);
     } catch (error) {
-      if (!env.RATE_LIMIT_REDIS_FAIL_OPEN) {
+      if (env.RATE_LIMIT_REDIS_SOCKET || !env.RATE_LIMIT_REDIS_FAIL_OPEN) {
         return { allowed: false, retryAfterMs: windowMs, unavailable: true };
       }
       console.error({
@@ -109,16 +110,22 @@ async function redisRateLimitMany(
     (key) => `${env.RATE_LIMIT_REDIS_PREFIX}:rl:${hashKey(key)}`
   );
 
-  const result = await sendRedisCommand([
+  const results = await sendRedisCommands([
     "EVAL", RATE_LIMIT_SCRIPT, redisKeys.length, ...redisKeys, max, windowMs
   ]);
-  if (!Array.isArray(result) || result.length < 2) {
+  // During DNS overlap, old clients still hit the original limiter. Neither
+  // store can grant an exception to a refusal from the other one.
+  const decisions = results.map(parseRedisDecision);
+  return decisions.reduce((a, b) => b.retryAfterMs > a.retryAfterMs ? b : a);
+}
+
+function parseRedisDecision(result: unknown): RateLimitDecision {
+  if (!Array.isArray(result) || result.length !== 2) {
     throw new Error("Redis rate limiter returned an invalid result");
   }
 
-  const allowed = Number(result[0]);
-  const retryAfterMs = Number(result[1]);
-  if ((allowed !== 0 && allowed !== 1) || !Number.isFinite(retryAfterMs)) {
+  const [allowed, retryAfterMs] = result;
+  if ((allowed !== 0 && allowed !== 1) || !Number.isSafeInteger(retryAfterMs) || retryAfterMs < 0) {
     throw new Error("Redis rate limiter returned an invalid decision");
   }
   return {
@@ -127,7 +134,14 @@ async function redisRateLimitMany(
   };
 }
 
-async function sendRedisCommand(command: (string | number)[]): Promise<unknown> {
+function sendRedisCommands(command: (string | number)[]): Promise<unknown[]> {
+  const calls: Promise<unknown>[] = [];
+  if (env.RATE_LIMIT_REDIS_SOCKET) calls.push(localRedisCommand(env.RATE_LIMIT_REDIS_SOCKET, command));
+  if (!env.RATE_LIMIT_REDIS_SOCKET || env.RATE_LIMIT_MIGRATION_MIRROR) calls.push(restCommand(command));
+  return Promise.all(calls);
+}
+
+async function restCommand(command: (string | number)[]): Promise<unknown> {
   const response = await fetch(env.UPSTASH_REDIS_REST_URL.replace(/\/+$/, ""), {
     method: "POST",
     headers: {
@@ -135,6 +149,7 @@ async function sendRedisCommand(command: (string | number)[]): Promise<unknown> 
       "Content-Type": "application/json"
     },
     body: JSON.stringify(command),
+    redirect: "error",
     cache: "no-store",
     signal: AbortSignal.timeout(2_500)
   });
@@ -156,22 +171,24 @@ function hashKey(key: string): string {
 
 export async function getRateLimitReadiness(): Promise<RateLimitReadiness> {
   if (!hasRedisConfiguration()) {
-    return { ready: !env.RATE_LIMIT_REDIS_REQUIRED, mode: "memory" };
+    return { ready: !env.RATE_LIMIT_REDIS_REQUIRED && !env.RATE_LIMIT_MIGRATION_MIRROR && !env.RATE_LIMIT_REDIS_SOCKET, mode: "memory" };
   }
 
   const now = Date.now();
   if (!redisReadiness || now >= redisReadiness.expiresAt) {
     // Share concurrent probes and cache failures too, so health polling stays bounded.
     redisReadiness = {
-      expiresAt: now + READINESS_CACHE_MS,
-      result: sendRedisCommand(["PING"]).then((result) => result === "PONG", () => false)
+      expiresAt: now + (env.RATE_LIMIT_REDIS_SOCKET ? 2_000 : READINESS_CACHE_MS),
+      result: sendRedisCommands(["PING"]).then(results => results.every(result => result === "PONG"), () => false)
     };
   }
   return { ready: await redisReadiness.result, mode: "redis" };
 }
 
 function hasRedisConfiguration(): boolean {
-  return Boolean(env.UPSTASH_REDIS_REST_URL.trim() && env.UPSTASH_REDIS_REST_TOKEN.trim());
+  const rest = Boolean(env.UPSTASH_REDIS_REST_URL.trim() && env.UPSTASH_REDIS_REST_TOKEN.trim());
+  if (env.RATE_LIMIT_MIGRATION_MIRROR) return Boolean(env.RATE_LIMIT_REDIS_SOCKET && rest);
+  return Boolean(env.RATE_LIMIT_REDIS_SOCKET || rest);
 }
 
 function normalizedWindowMs(value = env.RATE_LIMIT_WINDOW_MS): number {

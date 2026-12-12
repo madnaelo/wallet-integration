@@ -12,11 +12,12 @@ const providerCommercialPolicy = JSON.parse(
 );
 const supportedProviders = new Set(Object.keys(providerCommercialPolicy.providers));
 const defaultMonetizedProviders = Object.entries(providerCommercialPolicy.providers)
-  .filter(([, provider]) => provider.monetization === "confirmed")
+  .filter(([, provider]) => provider.monetization === "confirmed" && provider.routing === "enabled")
   .map(([provider]) => provider);
 const confirmedProviders = new Set(defaultMonetizedProviders);
 
-if (process.env.VERCEL_ENV === "production") {
+const ociRuntime = process.env.WALLET_OCI_RUNTIME === "production";
+if (process.env.VERCEL_ENV === "production" || ociRuntime) {
   const publicBackendBaseUrl = (process.env.NEXT_PUBLIC_BACKEND_BASE_URL ?? "").trim();
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "").trim();
   const walletConnectProjectId = (process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID ?? "").trim();
@@ -49,7 +50,7 @@ if (process.env.VERCEL_ENV === "production") {
   );
 
   if (!backendProxyTarget) {
-    throw new Error("BACKEND_PROXY_TARGET is required for a production Vercel build.");
+    throw new Error("BACKEND_PROXY_TARGET is required in production.");
   }
   if (publicBackendBaseUrl !== "/backend") {
     throw new Error("NEXT_PUBLIC_BACKEND_BASE_URL must be /backend in production.");
@@ -57,7 +58,18 @@ if (process.env.VERCEL_ENV === "production") {
   if (!redisRequired) {
     throw new Error("RATE_LIMIT_REDIS_REQUIRED must be true in production.");
   }
-  if (redisRequired && !redisConfigured) {
+  const mirror = readBoolean(process.env.RATE_LIMIT_MIGRATION_MIRROR, false);
+  if (ociRuntime) {
+    if (process.env.RATE_LIMIT_REDIS_SOCKET !== "/run/wallet-redis/redis.sock"
+      || process.env.RATE_LIMIT_REDIS_REQUIRED !== "true"
+      || process.env.RATE_LIMIT_REDIS_FAIL_OPEN !== "false"
+      || (!mirror && (redisRest.url || redisRest.token))) {
+      throw new Error("OCI requires only the private, fail-closed Wallet Redis socket outside migration.");
+    }
+  } else if (process.env.RATE_LIMIT_REDIS_SOCKET || mirror) {
+    throw new Error("Only the OCI deployment may use a private socket.");
+  }
+  if ((!ociRuntime || mirror) && !redisConfigured) {
     throw new Error("Production distributed rate limiting requires the Upstash Redis REST URL and token.");
   }
   if (redisConfigured) {

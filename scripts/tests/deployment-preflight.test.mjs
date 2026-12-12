@@ -33,6 +33,15 @@ function fixture(){
 }
 const validate=(env,m=manifest)=>validateDeployment(env,m,policy,{protectedTargets:baseline});
 test("accepts a separately configured fictional deployment",()=>assert.deepEqual(validate(fixture()),[]));
+test("OCI preflight accepts only the private socket after migration",()=>{
+  const env={...fixture(),WALLET_OCI_RUNTIME:"production",RATE_LIMIT_REDIS_SOCKET:"/run/wallet-redis/redis.sock"};
+  assert.match(validate(env).join(" "),/private Wallet socket/);
+  delete env.UPSTASH_REDIS_REST_URL;
+  delete env.UPSTASH_REDIS_REST_TOKEN;
+  assert.deepEqual(validate(env),[]);
+  assert.match(validate({...env,RATE_LIMIT_MIGRATION_MIRROR:"true"}).join(" "),/private Wallet socket/);
+  assert.match(validate({...env,RATE_LIMIT_REDIS_SOCKET:"/tmp/redis.sock"}).join(" "),/private Wallet socket/);
+});
 
 test("rejects a fee-confirmed provider when routing eligibility is blocked",()=>{
   const env=fixture();env.SWAP_PROVIDERS="0x,lifi";env.MONETIZED_SWAP_PROVIDERS="0x,lifi";
