@@ -26,15 +26,18 @@ concurrency:
 env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository_owner }}/wallet-backend
+  # Old shared Caddy stays in place. Only an explicit retirement removes its UK application probe.
+  COHOSTED_HEALTH_URL: ${{ vars.OCI_UK_HEALTH_MODE != 'retired' && 'https://84.235.254.97.sslip.io/api/v1/health' || '' }}
 
 jobs:
   prepare:
     name: Select verified release
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: github.ref == 'refs/heads/master' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     outputs:
       release_sha: ${{ steps.release.outputs.release_sha }}
+      api_sha: ${{ steps.release.outputs.api_sha }}
       committed_at: ${{ steps.release.outputs.committed_at }}
       discovery_base: ${{ steps.discovery-base.outputs.commit }}
     steps:
@@ -47,6 +50,7 @@ jobs:
         id: release
         shell: bash
         env:
+          WALLET_WEB_ONLY_PARENT: ${{ vars.WALLET_WEB_ONLY_PARENT }}
           REQUESTED_SHA: ${{ inputs.release_sha }}
           VERIFIED_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
@@ -76,6 +80,8 @@ jobs:
           release_sha="$(git rev-parse "$release_sha^{commit}")"
           committed_at="$(git show -s --format=%cI "$release_sha")"
           echo "release_sha=$release_sha" >> "$GITHUB_OUTPUT"
+          api_sha="$(bash scripts/ops/expected-api-revision.sh "$release_sha")"
+          echo "api_sha=$api_sha" >> "$GITHUB_OUTPUT"
           echo "committed_at=$committed_at" >> "$GITHUB_OUTPUT"
 
       - name: Wait for required security checks
@@ -372,8 +378,16 @@ jobs:
         with:
           ref: ${{ needs.prepare.outputs.release_sha }}
 
+      - name: Verify retained API before web-only promotion
+        if: steps.current-release.outputs.proceed == 'true' && needs.prepare.outputs.api_sha != needs.prepare.outputs.release_sha
+        env:
+          EXPECTED_API: ${{ needs.prepare.outputs.api_sha }}
+        run: |
+          curl --fail --silent --show-error --max-time 15 https://wallet-api.84-235-254-97.sslip.io/api/health |
+            jq -e --arg sha "$EXPECTED_API" '.status == "ok" and .database.status == "ok" and .build.commit == $sha'
+
       - name: Validate deployment secrets
-        if: steps.current-release.outputs.proceed == 'true'
+        if: steps.current-release.outputs.proceed == 'true' && needs.prepare.outputs.api_sha == needs.prepare.outputs.release_sha
         shell: bash
         env:
           OCI_SSH_HOST: ${{ secrets.OCI_SSH_HOST }}
@@ -403,7 +417,7 @@ jobs:
           fi
 
       - name: Configure SSH
-        if: steps.current-release.outputs.proceed == 'true'
+        if: steps.current-release.outputs.proceed == 'true' && needs.prepare.outputs.api_sha == needs.prepare.outputs.release_sha
         shell: bash
         run: |
           set -euo pipefail
@@ -418,7 +432,7 @@ jobs:
           OCI_SSH_KNOWN_HOSTS: ${{ secrets.OCI_SSH_KNOWN_HOSTS }}
 
       - name: Upload deployment files
-        if: steps.current-release.outputs.proceed == 'true'
+        if: steps.current-release.outputs.proceed == 'true' && needs.prepare.outputs.api_sha == needs.prepare.outputs.release_sha
         shell: bash
         run: |
           set -euo pipefail
@@ -516,7 +530,7 @@ jobs:
             node --input-type=module -e '
               import { frontendDomainEnvironment } from "./scripts/deploy/frontend-domain-env.mjs";
               for (const [key, value] of Object.entries(frontendDomainEnvironment(
-                process.env.PRODUCTION_FRONTEND_URL, "https://wallet-integration-theta.vercel.app"
+                process.env.PRODUCTION_FRONTEND_URL
               ))) console.log(key + "=" + value);
             '
             printf 'MARKET_RADAR_LIVE_ENABLED=false\n'
@@ -608,7 +622,7 @@ jobs:
           OCI_BACKUP_OBJECT_PREFIX: ${{ vars.OCI_BACKUP_OBJECT_PREFIX || 'swap-assistant/postgres' }}
 
       - name: Deploy backend
-        if: steps.current-release.outputs.proceed == 'true'
+        if: steps.current-release.outputs.proceed == 'true' && needs.prepare.outputs.api_sha == needs.prepare.outputs.release_sha
         shell: bash
         run: |
           set -euo pipefail
@@ -633,7 +647,7 @@ jobs:
           remote_token_file="$OCI_DEPLOY_PATH/.ghcr-token-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           printf '%s' "$GHCR_TOKEN" | ssh "${ssh_opts[@]}" \
             -i ~/.ssh/oci_deploy_key -p "$OCI_SSH_PORT" "$OCI_SSH_USER@$OCI_SSH_HOST" \
-            "set -e; umask 077; cat > '$remote_token_file'; trap 'rm -f $remote_token_file' EXIT; cd '$OCI_DEPLOY_PATH' && BACKEND_IMAGE='$BACKEND_IMAGE' RADAR_IMAGE='$RADAR_IMAGE' APP_VERSION='$APP_VERSION' GIT_COMMIT='$GIT_COMMIT' DEPLOYED_AT='$deployed_at' GHCR_USERNAME='$GHCR_USERNAME' GHCR_TOKEN_FILE='$remote_token_file' OCI_DEPLOY_PATH='$OCI_DEPLOY_PATH' WALLET_API_DOMAIN='$WALLET_API_DOMAIN' OCI_PROXY_NETWORK='$OCI_PROXY_NETWORK' OCI_INTERNAL_NETWORK='$OCI_INTERNAL_NETWORK' OCI_CONTAINER_ENGINE='$OCI_CONTAINER_ENGINE' OCI_CADDYFILE_PATH='$OCI_CADDYFILE_PATH' OCI_CADDY_CONTAINER='$OCI_CADDY_CONTAINER' COHOSTED_HEALTH_URLS='https://${OCI_SSH_HOST}.sslip.io/api/v1/health' ./scripts/deploy/deploy-oci-backend.sh"
+            "set -e; umask 077; cat > '$remote_token_file'; trap 'rm -f $remote_token_file' EXIT; cd '$OCI_DEPLOY_PATH' && BACKEND_IMAGE='$BACKEND_IMAGE' RADAR_IMAGE='$RADAR_IMAGE' APP_VERSION='$APP_VERSION' GIT_COMMIT='$GIT_COMMIT' DEPLOYED_AT='$deployed_at' GHCR_USERNAME='$GHCR_USERNAME' GHCR_TOKEN_FILE='$remote_token_file' OCI_DEPLOY_PATH='$OCI_DEPLOY_PATH' WALLET_API_DOMAIN='$WALLET_API_DOMAIN' OCI_PROXY_NETWORK='$OCI_PROXY_NETWORK' OCI_INTERNAL_NETWORK='$OCI_INTERNAL_NETWORK' OCI_CONTAINER_ENGINE='$OCI_CONTAINER_ENGINE' OCI_CADDYFILE_PATH='$OCI_CADDYFILE_PATH' OCI_CADDY_CONTAINER='$OCI_CADDY_CONTAINER' COHOSTED_HEALTH_URLS='$COHOSTED_HEALTH_URL' ./scripts/deploy/deploy-oci-backend.sh"
         env:
           BACKEND_IMAGE: ${{ needs.build.outputs.image }}
           RADAR_IMAGE: ${{ needs.build.outputs.radar_image }}
@@ -650,144 +664,70 @@ jobs:
           OCI_CADDYFILE_PATH: ${{ vars.OCI_CADDYFILE_PATH || secrets.OCI_CADDYFILE_PATH }}
           OCI_CADDY_CONTAINER: ${{ vars.OCI_CADDY_CONTAINER || secrets.OCI_CADDY_CONTAINER }}
 
+  web-build:
+    name: Build verified Wallet runtime
+    needs: prepare
+    uses: ./.github/workflows/build-wallet-web.yml
+    with:
+      revision: ${{ needs.prepare.outputs.release_sha }}
+    secrets:
+      INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
+
   frontend-stage:
     name: Stage production frontend
-    needs:
-      - prepare
-      - release-gate
+    needs: [prepare, release-gate, web-build]
     if: needs.release-gate.outputs.proceed == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    outputs:
-      deployment_url: ${{ steps.vercel.outputs.deployment_url }}
-    environment:
-      name: production
-    env:
-      NEXT_TELEMETRY_DISABLED: "1"
-      NEXT_PUBLIC_APP_VERSION: ${{ needs.prepare.outputs.release_sha }}
-      NEXT_PUBLIC_COMMIT_TIMESTAMP: ${{ needs.prepare.outputs.committed_at }}
-      VERCEL_ENVIRONMENT: production
-      VERCEL_DEPLOY_MODE: staged-production
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-    steps:
-      - name: Checkout exact release
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-        with:
-          ref: ${{ needs.prepare.outputs.release_sha }}
-
-      - name: Setup Node.js
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version: "24"
-          cache: npm
-
-      - name: Install locked dependencies
-        run: npm ci --ignore-scripts
-
-      - name: Validate Vercel credentials
-        shell: bash
-        env:
-          VERCEL_PROTECTION_BYPASS_SECRET: ${{ secrets.VERCEL_PROTECTION_BYPASS_SECRET }}
-        run: |
-          set -euo pipefail
-          missing=()
-          for name in VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID VERCEL_PROTECTION_BYPASS_SECRET; do
-            if [ -z "${!name:-}" ]; then
-              missing+=("$name")
-            fi
-          done
-          if [ "${#missing[@]}" -gt 0 ]; then
-            printf 'Missing required GitHub secrets: %s\n' "${missing[*]}" >&2
-            exit 1
-          fi
-
-      - name: Build staged production frontend
-        id: vercel
-        shell: bash
-        run: ./scripts/deploy/deploy-vercel-frontend.sh
-
-      - name: Verify staged frontend build
-        shell: bash
-        env:
-          DEPLOYMENT_URL: ${{ steps.vercel.outputs.deployment_url }}
-          EXPECTED_COMMIT: ${{ needs.prepare.outputs.release_sha }}
-          VERCEL_PROTECTION_BYPASS_SECRET: ${{ secrets.VERCEL_PROTECTION_BYPASS_SECRET }}
-        run: |
-          set -euo pipefail
-          umask 077
-          error_file="$(mktemp)"
-          bypass_header_file="$(mktemp)"
-          trap 'rm -f "$error_file" "$bypass_header_file"' EXIT
-          if ! [[ "$DEPLOYMENT_URL" =~ ^https://[A-Za-z0-9-]+\.vercel\.app$ ]]; then
-            echo "Staged deployment URL is not an expected Vercel HTTPS hostname." >&2
-            exit 1
-          fi
-          printf 'x-vercel-protection-bypass: %s\n' "$VERCEL_PROTECTION_BYPASS_SECRET" > "$bypass_header_file"
-          last_failure="Protected deployment health request has not completed."
-          for attempt in $(seq 1 18); do
-            : > "$error_file"
-            if body="$(
-              curl --proto '=https' --tlsv1.2 \
-                --fail --silent --show-error --max-time 20 \
-                --header "@$bypass_header_file" \
-                "$DEPLOYMENT_URL/api/health" \
-                2>"$error_file"
-            )"; then
-              if DEPLOY_BODY="$body" node -e '
-                const payload = JSON.parse(process.env.DEPLOY_BODY);
-                if (payload.status !== "ok" || payload.build?.commit !== process.env.EXPECTED_COMMIT) process.exit(1);
-              '; then
-                exit 0
-              fi
-              last_failure="Staged health payload did not match the expected healthy commit."
-            else
-              last_failure="Protected staged deployment request failed."
-            fi
-            echo "Waiting for Vercel build $EXPECTED_COMMIT ($attempt/18)."
-            sleep 5
-          done
-          echo "Vercel deployment did not serve the expected healthy commit." >&2
-          echo "$last_failure" >&2
-          if [ -s "$error_file" ]; then
-            sed -E 's/[A-Za-z0-9_=.-]{24,}/[redacted]/g' "$error_file" | tail -n 20 >&2
-          fi
-          exit 1
-
-  frontend:
-    name: Promote frontend on Vercel
-    needs:
-      - prepare
-      - deploy
-      - frontend-stage
-    if: needs.deploy.outputs.proceed == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment:
       name: production
-      url: ${{ vars.PRODUCTION_FRONTEND_URL || 'https://getswapradar.xyz' }}
-    env:
-      NEXT_TELEMETRY_DISABLED: "1"
-      VERCEL_DEPLOY_MODE: promote
-      VERCEL_PROMOTE_URL: ${{ needs.frontend-stage.outputs.deployment_url }}
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
     steps:
-      - name: Checkout exact release
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - name: Checkout verified deployment tooling
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
         with:
-          ref: ${{ needs.prepare.outputs.release_sha }}
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+      - name: Validate and stage immutable bundle on OCI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ needs.prepare.outputs.release_sha }}
+          BUNDLE_DIGEST: ${{ needs.web-build.outputs.digest }}
+          BUNDLE_NAME: ${{ needs.web-build.outputs.bundle_name }}
+          OCI_SSH_HOST: ${{ secrets.OCI_SSH_HOST }}
+          OCI_SSH_PORT: ${{ secrets.OCI_SSH_PORT || '22' }}
+          OCI_SSH_USER: ${{ secrets.OCI_SSH_USER }}
+          OCI_SSH_KNOWN_HOSTS: ${{ secrets.OCI_SSH_KNOWN_HOSTS }}
+          OCI_SSH_PRIVATE_KEY: ${{ secrets.OCI_SSH_PRIVATE_KEY }}
+          WALLET_WEB_SSH_KEY: ${{ secrets.WALLET_WEB_SSH_KEY }}
+        run: bash scripts/deploy/publish-wallet-web.sh stage
 
-      - name: Setup Node.js
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+  frontend:
+    name: Promote frontend on OCI
+    needs: [prepare, deploy, frontend-stage, web-build]
+    if: needs.deploy.outputs.proceed == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment:
+      name: production
+    steps:
+      - name: Checkout verified deployment tooling
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
         with:
-          node-version: "24"
-
-      - name: Promote verified deployment
-        shell: bash
-        run: ./scripts/deploy/deploy-vercel-frontend.sh
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+      - name: Promote and verify bundle on OCI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ needs.prepare.outputs.release_sha }}
+          BUNDLE_DIGEST: ${{ needs.web-build.outputs.digest }}
+          BUNDLE_NAME: ${{ needs.web-build.outputs.bundle_name }}
+          OCI_SSH_HOST: ${{ secrets.OCI_SSH_HOST }}
+          OCI_SSH_PORT: ${{ secrets.OCI_SSH_PORT || '22' }}
+          OCI_SSH_USER: ${{ secrets.OCI_SSH_USER }}
+          OCI_SSH_KNOWN_HOSTS: ${{ secrets.OCI_SSH_KNOWN_HOSTS }}
+          OCI_SSH_PRIVATE_KEY: ${{ secrets.OCI_SSH_PRIVATE_KEY }}
+          WALLET_WEB_SSH_KEY: ${{ secrets.WALLET_WEB_SSH_KEY }}
+        run: bash scripts/deploy/publish-wallet-web.sh promote
 
   verify:
     name: Verify production release
@@ -810,17 +750,17 @@ jobs:
           FRONTEND_URL: ${{ vars.PRODUCTION_FRONTEND_URL || 'https://getswapradar.xyz' }}
           FRONTEND_HEALTH_URL: ${{ vars.PRODUCTION_FRONTEND_HEALTH_URL || 'https://getswapradar.xyz/api/health' }}
           BACKEND_HEALTH_URL: ${{ vars.PRODUCTION_BACKEND_HEALTH_URL || 'https://wallet-api.84-235-254-97.sslip.io/api/health' }}
-          COHOSTED_HEALTH_URL: https://84.235.254.97.sslip.io/api/v1/health
           ADMIN_OPS_URL: ${{ vars.PRODUCTION_ADMIN_OPS_URL || 'https://wallet-api.84-235-254-97.sslip.io/api/admin/ops/summary' }}
           ADMIN_API_KEY: ${{ secrets.PRODUCTION_ADMIN_API_KEY }}
           EXPECTED_COMMIT: ${{ needs.prepare.outputs.release_sha }}
+          EXPECTED_API_COMMIT: ${{ needs.prepare.outputs.api_sha }}
           DEPLOY_GRACE_MINUTES: "0"
         run: |
           set -euo pipefail
           for attempt in $(seq 1 12); do
             if ./scripts/ops/check-production-health.sh \
-              && curl --proto '=https' --tlsv1.2 --fail --silent --show-error \
-                --connect-timeout 5 --max-time 15 "$COHOSTED_HEALTH_URL" >/dev/null; then
+              && { [ -z "$COHOSTED_HEALTH_URL" ] || curl --proto '=https' --tlsv1.2 --fail --silent --show-error \
+                --connect-timeout 5 --max-time 15 "$COHOSTED_HEALTH_URL" >/dev/null; }; then
               exit 0
             fi
             echo "Waiting for Wallet and protected cohosted services ($attempt/12)."

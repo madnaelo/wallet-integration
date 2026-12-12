@@ -10,6 +10,7 @@ telegram_alert_bot_token="${TELEGRAM_ALERT_BOT_TOKEN:-}"
 telegram_alert_chat_id="${TELEGRAM_ALERT_CHAT_ID:-}"
 telegram_base_url="${TELEGRAM_ALERT_BASE_URL:-https://api.telegram.org}"
 expected_commit="${EXPECTED_COMMIT:-}"
+expected_api_commit="${EXPECTED_API_COMMIT:-$expected_commit}"
 expected_commit_timestamp="${EXPECTED_COMMIT_TIMESTAMP:-}"
 deploy_grace_minutes="${DEPLOY_GRACE_MINUTES:-30}"
 
@@ -65,6 +66,10 @@ validate_build_commit() {
   local name="$1"
   local payload_file="$2"
   local actual_commit
+  local target="$expected_commit"
+  if [ "$name" = "Backend" ]; then
+    target="$expected_api_commit"
+  fi
   if ! actual_commit="$(python3 - "$payload_file" <<'PY'
 import json
 import sys
@@ -93,12 +98,12 @@ PY
   elif [ "$name" = "Backend" ]; then
     backend_actual_commit="$actual_commit"
   fi
-  if [ -n "$expected_commit" ] && [ "$actual_commit" != "$expected_commit" ]; then
+  if [ -n "$target" ] && [ "$actual_commit" != "$target" ]; then
     if [ "$within_deploy_grace" = "true" ]; then
-      echo "$name is still deploying: expected $expected_commit, found $actual_commit"
+      echo "$name is still deploying: expected $target, found $actual_commit"
       return 0
     fi
-    failures+=("$name is stale: expected commit $expected_commit, found $actual_commit")
+    failures+=("$name is stale: expected commit $target, found $actual_commit")
     return 1
   fi
   echo "$name serves expected commit $actual_commit"
@@ -143,7 +148,7 @@ PY
   validate_build_commit "Backend" "$health_file" || true
 fi
 
-if [ -n "$frontend_actual_commit" ] && [ -n "$backend_actual_commit" ] \
+if [ "$expected_commit" = "$expected_api_commit" ] && [ -n "$frontend_actual_commit" ] && [ -n "$backend_actual_commit" ] \
   && [ "$frontend_actual_commit" != "$backend_actual_commit" ]; then
   failures+=("Frontend and backend serve different commits: $frontend_actual_commit vs $backend_actual_commit")
 fi

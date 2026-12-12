@@ -9,7 +9,8 @@ export RATE_LIMIT_REDIS_SOCKET="$tmp/store.sock" RATE_LIMIT_REDIS_REQUIRED=true 
 export RATE_LIMIT_MAX=2 RATE_LIMIT_WINDOW_MS=3000 RATE_LIMIT_KEY_PEPPER=synthetic-integration-tests-only
 export HOSTNAME=127.0.0.1 REQUIRE_ALLOWED_ORIGIN=true CORS_ALLOW_ORIGINS=https://getswapradar.xyz
 # Isolated runner only; no Redis port is bound on any network interface.
-docker run -d --name wallet-redis-test --network none --user "$(id -u):$(id -g)" -v "$tmp:/sock" redis:7-alpine \
+docker run -d --name wallet-redis-test --network none --user "$(id -u):$(id -g)" -v "$tmp:/sock" \
+  redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe \
   redis-server --port 0 --unixsocket /sock/store.sock --save '' --maxmemory-policy noeviction >/dev/null
 PORT=18731 ./node server.js &
 first=$!

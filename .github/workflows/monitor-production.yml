@@ -20,12 +20,19 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          fetch-depth: 2
+          persist-credentials: false
 
       - name: Resolve expected release
         id: release
         shell: bash
+        env:
+          WALLET_WEB_ONLY_PARENT: ${{ vars.WALLET_WEB_ONLY_PARENT }}
         run: |
           set -euo pipefail
+          api_sha="$(bash scripts/ops/expected-api-revision.sh "$(git rev-parse HEAD)")"
+          echo "api_sha=$api_sha" >> "$GITHUB_OUTPUT"
           echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "committed_at=$(git show -s --format=%ct HEAD)" >> "$GITHUB_OUTPUT"
 
@@ -40,6 +47,7 @@ jobs:
           TELEGRAM_ALERT_BOT_TOKEN: ${{ secrets.PRODUCTION_MONITOR_TELEGRAM_BOT_TOKEN }}
           TELEGRAM_ALERT_CHAT_ID: ${{ secrets.PRODUCTION_MONITOR_TELEGRAM_CHAT_ID }}
           EXPECTED_COMMIT: ${{ steps.release.outputs.commit }}
+          EXPECTED_API_COMMIT: ${{ steps.release.outputs.api_sha }}
           EXPECTED_COMMIT_TIMESTAMP: ${{ steps.release.outputs.committed_at }}
           DEPLOY_GRACE_MINUTES: "45"
         run: ./scripts/ops/check-production-health.sh

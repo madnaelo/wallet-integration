@@ -1,0 +1,44 @@
+[Unit]
+Description=Swap Assistant Next.js %i
+After=network-online.target wallet-redis.service
+Wants=wallet-redis.service
+StartLimitIntervalSec=120
+StartLimitBurst=4
+
+[Service]
+User=wallet-web
+Group=wallet-web
+SupplementaryGroups=wallet-redis
+WorkingDirectory=/srv/wallet-web/%i
+Environment=NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=127.0.0.1 PORT=%i WALLET_OCI_RUNTIME=production
+EnvironmentFile=/etc/wallet-web/runtime.env
+EnvironmentFile=-/etc/wallet-web/mirror.env
+ExecStartPre=/srv/wallet-web/%i/node /opt/wallet-control/preflight.mjs
+ExecStart=/srv/wallet-web/%i/node --max-old-space-size=128 server.js
+Restart=on-failure
+RestartSec=5
+MemoryMax=240M
+MemorySwapMax=0
+CPUQuota=60%
+CPUWeight=40
+Nice=5
+TasksMax=64
+TimeoutStopSec=20s
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SocketBindDeny=any
+SocketBindAllow=ipv4:tcp:18731
+SocketBindAllow=ipv4:tcp:18732
+InaccessiblePaths=-/srv/arcloom -/etc/caddy -/var/lib/caddy
+
+[Install]
+WantedBy=multi-user.target

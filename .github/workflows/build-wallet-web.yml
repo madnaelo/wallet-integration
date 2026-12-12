@@ -11,6 +11,8 @@ on:
     outputs:
       digest:
         value: ${{ jobs.package.outputs.digest }}
+      bundle_name:
+        value: ${{ jobs.package.outputs.bundle_name }}
   push:
     branches: [feat/oci-wallet-frontend]
 permissions:
@@ -21,6 +23,7 @@ jobs:
     timeout-minutes: 15
     outputs:
       digest: ${{ steps.build.outputs.digest }}
+      bundle_name: wallet-web-${{ inputs.revision || github.sha }}-${{ github.run_attempt }}
     env:
       NEXT_TELEMETRY_DISABLED: '1'
       NEXT_PUBLIC_APP_VERSION: ${{ inputs.revision || github.sha }}

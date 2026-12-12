@@ -51,6 +51,14 @@ grep -Fq 'Using PostgreSQL'\''s verified private address for the Podman release.
 grep -Fq 'Restarting the existing backend after the one-time database-network migration.' "$deploy_script"
 grep -Fq 'COHOSTED_HEALTH_URLS=' "$release_workflow"
 grep -Fq 'COHOSTED_HEALTH_URL:' "$release_workflow"
+grep -Fq 'OCI_UK_HEALTH_MODE' "$release_workflow"
+grep -Fq 'trusted_proxies 84.12.183.214/32' "$deploy_script"
+grep -Fq 'publish-wallet-web.sh stage' "$release_workflow"
+grep -Fq 'publish-wallet-web.sh promote' "$release_workflow"
+if grep -Eq 'VERCEL_|deploy-vercel-frontend|vercel[.]app' "$release_workflow"; then
+  echo "Wallet production must not depend on the previous hosting provider." >&2
+  exit 1
+fi
 grep -Fq 'Confirm release is still current before deployment' "$release_workflow"
 grep -Fq "if: steps.current-release.outputs.proceed == 'true'" "$release_workflow"
 grep -Fq "if: needs.deploy.outputs.proceed == 'true'" "$release_workflow"
