@@ -61,7 +61,14 @@ export function validateDeployment(env, manifest, policy, options = {}) {
   check(env.DATABASE_PASSWORD === env.POSTGRES_PASSWORD,"Database credentials must agree.");
   check(env.DATABASE_URL === "jdbc:postgresql://" + manifest.postgresContainer + ":5432/" + manifest.databaseName,
     "DATABASE_URL must use the isolated application database.");
-  check(env.UPSTASH_REDIS_REST_URL?.startsWith("https://") && Boolean(env.UPSTASH_REDIS_REST_TOKEN),"Distributed rate-limit storage must be configured.");
+  if (env.WALLET_OCI_RUNTIME === "production") {
+    check(env.RATE_LIMIT_REDIS_SOCKET === "/run/wallet-redis/redis.sock"
+      && !env.UPSTASH_REDIS_REST_URL && !env.UPSTASH_REDIS_REST_TOKEN && !env.KV_REST_API_URL && !env.KV_REST_API_TOKEN
+      && !["true","1","yes","on"].includes(env.RATE_LIMIT_MIGRATION_MIRROR?.trim().toLowerCase()),
+    "OCI requires the private Wallet socket and completed limiter cutover.");
+  } else {
+    check(env.UPSTASH_REDIS_REST_URL?.startsWith("https://") && Boolean(env.UPSTASH_REDIS_REST_TOKEN),"Distributed rate-limit storage must be configured.");
+  }
   check(env.RATE_LIMIT_REDIS_FAIL_OPEN === "false","Production rate limits must fail closed.");
   check(env.RATE_LIMIT_REDIS_REQUIRED === "true","Production distributed rate limiting must be required.");
   check(env.REQUIRE_ALLOWED_ORIGIN === "true","Quote requests must require an allowed browser origin.");

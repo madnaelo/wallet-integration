@@ -1,0 +1,36 @@
+[Unit]
+Description=Wallet private rate limiter
+After=local-fs.target
+StartLimitIntervalSec=120
+StartLimitBurst=5
+
+[Service]
+User=wallet-redis
+Group=wallet-redis
+RuntimeDirectory=wallet-redis
+RuntimeDirectoryMode=0750
+StateDirectory=wallet-redis
+StateDirectoryMode=0700
+Environment=LD_LIBRARY_PATH=/opt/wallet-redis/usr/lib/x86_64-linux-gnu
+ExecStart=/opt/wallet-redis/usr/bin/redis-server /opt/wallet-control/redis.conf
+Restart=on-failure
+RestartSec=5
+MemoryMax=48M
+MemorySwapMax=0
+CPUQuota=10%
+TasksMax=32
+UMask=0077
+RestrictAddressFamilies=AF_UNIX
+PrivateNetwork=true
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

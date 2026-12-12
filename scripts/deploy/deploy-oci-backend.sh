@@ -1035,7 +1035,10 @@ ${api_domain} {
     X-Frame-Options "DENY"
     Referrer-Policy "strict-origin-when-cross-origin"
   }
-  reverse_proxy ${backend_container}:8080
+  reverse_proxy ${backend_container}:8080 {
+    # Only Wallet's OCI edge reconstructs the client IP from its TCP connection.
+    trusted_proxies 84.12.183.214/32
+  }
 }
 CADDY_SITE
   chmod 644 "$caddy_site_next"

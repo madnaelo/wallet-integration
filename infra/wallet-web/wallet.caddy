@@ -1,0 +1,20 @@
+wallet.84-12-183-214.sslip.io {
+    header >X-Robots-Tag "noindex, nofollow"
+    header -Server
+    @private not remote_ip 127.0.0.1 ::1
+    @publicHealth path /api/health
+    handle @publicHealth {
+        reverse_proxy 127.0.0.1:WALLET_PORT
+    }
+    handle @private {
+        respond 404
+    }
+    handle {
+        reverse_proxy 127.0.0.1:WALLET_PORT {
+            header_up -Forwarded
+            header_up -X-Vercel-Forwarded-For
+            header_up X-Real-IP {remote_host}
+            header_up X-Forwarded-For {remote_host}
+        }
+    }
+}

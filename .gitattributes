@@ -3,4 +3,6 @@
 *.sh text eol=lf
 *.yml text eol=lf
 *.yaml text eol=lf
+infra/wallet-web/** text eol=lf
+scripts/ops/wallet-web-load.py text eol=lf
 Dockerfile text eol=lf

@@ -69,6 +69,8 @@ export const env = {
   RATE_LIMIT_MAX: optionalNumber("RATE_LIMIT_MAX", 30),
   UPSTASH_REDIS_REST_URL: redisRest.url,
   UPSTASH_REDIS_REST_TOKEN: redisRest.token,
+  RATE_LIMIT_REDIS_SOCKET: optional("RATE_LIMIT_REDIS_SOCKET", "").trim(),
+  RATE_LIMIT_MIGRATION_MIRROR: optionalBoolean("RATE_LIMIT_MIGRATION_MIRROR", false),
   RATE_LIMIT_REDIS_PREFIX: optional("RATE_LIMIT_REDIS_PREFIX", "wallet"),
   RATE_LIMIT_REDIS_FAIL_OPEN: optionalBoolean("RATE_LIMIT_REDIS_FAIL_OPEN", false),
   RATE_LIMIT_REDIS_REQUIRED: optionalBoolean("RATE_LIMIT_REDIS_REQUIRED", false),
