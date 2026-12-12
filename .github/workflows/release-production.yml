@@ -37,7 +37,6 @@ jobs:
     timeout-minutes: 20
     outputs:
       release_sha: ${{ steps.release.outputs.release_sha }}
-      api_sha: ${{ steps.release.outputs.api_sha }}
       committed_at: ${{ steps.release.outputs.committed_at }}
       discovery_base: ${{ steps.discovery-base.outputs.commit }}
     steps:
@@ -50,7 +49,6 @@ jobs:
         id: release
         shell: bash
         env:
-          WALLET_WEB_ONLY_PARENT: ${{ vars.WALLET_WEB_ONLY_PARENT }}
           REQUESTED_SHA: ${{ inputs.release_sha }}
           VERIFIED_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
@@ -80,8 +78,6 @@ jobs:
           release_sha="$(git rev-parse "$release_sha^{commit}")"
           committed_at="$(git show -s --format=%cI "$release_sha")"
           echo "release_sha=$release_sha" >> "$GITHUB_OUTPUT"
-          api_sha="$(bash scripts/ops/expected-api-revision.sh "$release_sha")"
-          echo "api_sha=$api_sha" >> "$GITHUB_OUTPUT"
           echo "committed_at=$committed_at" >> "$GITHUB_OUTPUT"
 
       - name: Wait for required security checks
@@ -378,16 +374,8 @@ jobs:
         with:
           ref: ${{ needs.prepare.outputs.release_sha }}
 
-      - name: Verify retained API before web-only promotion
-        if: steps.current-release.outputs.proceed == 'true' && needs.prepare.outputs.api_sha != needs.prepare.outputs.release_sha
-        env:
-          EXPECTED_API: ${{ needs.prepare.outputs.api_sha }}
-        run: |
-          curl --fail --silent --show-error --max-time 15 https://wallet-api.84-235-254-97.sslip.io/api/health |
-            jq -e --arg sha "$EXPECTED_API" '.status == "ok" and .database.status == "ok" and .build.commit == $sha'
-
       - name: Validate deployment secrets
-        if: steps.current-release.outputs.proceed == 'true' && needs.prepare.outputs.api_sha == needs.prepare.outputs.release_sha
+        if: steps.current-release.outputs.proceed == 'true'
         shell: bash
         env:
           OCI_SSH_HOST: ${{ secrets.OCI_SSH_HOST }}
@@ -417,7 +405,7 @@ jobs:
           fi
 
       - name: Configure SSH
-        if: steps.current-release.outputs.proceed == 'true' && needs.prepare.outputs.api_sha == needs.prepare.outputs.release_sha
+        if: steps.current-release.outputs.proceed == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -432,7 +420,7 @@ jobs:
           OCI_SSH_KNOWN_HOSTS: ${{ secrets.OCI_SSH_KNOWN_HOSTS }}
 
       - name: Upload deployment files
-        if: steps.current-release.outputs.proceed == 'true' && needs.prepare.outputs.api_sha == needs.prepare.outputs.release_sha
+        if: steps.current-release.outputs.proceed == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -622,7 +610,7 @@ jobs:
           OCI_BACKUP_OBJECT_PREFIX: ${{ vars.OCI_BACKUP_OBJECT_PREFIX || 'swap-assistant/postgres' }}
 
       - name: Deploy backend
-        if: steps.current-release.outputs.proceed == 'true' && needs.prepare.outputs.api_sha == needs.prepare.outputs.release_sha
+        if: steps.current-release.outputs.proceed == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -753,7 +741,6 @@ jobs:
           ADMIN_OPS_URL: ${{ vars.PRODUCTION_ADMIN_OPS_URL || 'https://wallet-api.84-235-254-97.sslip.io/api/admin/ops/summary' }}
           ADMIN_API_KEY: ${{ secrets.PRODUCTION_ADMIN_API_KEY }}
           EXPECTED_COMMIT: ${{ needs.prepare.outputs.release_sha }}
-          EXPECTED_API_COMMIT: ${{ needs.prepare.outputs.api_sha }}
           DEPLOY_GRACE_MINUTES: "0"
         run: |
           set -euo pipefail

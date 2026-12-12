@@ -17,7 +17,7 @@ install -m 0644 wallet-web@.service wallet-redis.service /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable --now wallet-redis.service
 systemctl is-active wallet-redis.service
-for attempt in {1..10}; do
+for _ in {1..10}; do
   if test -S /run/wallet-redis/redis.sock; then break; fi
   sleep 1
 done
